@@ -1,0 +1,83 @@
+package model;
+
+import java.time.Duration;
+import java.time.LocalDateTime;
+
+public class PerishableFoodItem extends SurplusItem {
+    private LocalDateTime expiryTime;
+    private double storageTempCelsius;
+    private double unitWeightKg;
+
+    public PerishableFoodItem(String itemId, String name, int quantity, String unit,
+                              LocalDateTime expiryTime, double storageTempCelsius, double unitWeightKg) {
+        super(itemId, name, quantity, unit);
+        if (expiryTime == null) {
+            throw new IllegalArgumentException("Expiry time cannot be null for perishable food.");
+        }
+        if (unitWeightKg <= 0) {
+            throw new IllegalArgumentException("Unit weight must be greater than zero.");
+        }
+        this.expiryTime = expiryTime;
+        this.storageTempCelsius = storageTempCelsius;
+        this.unitWeightKg = unitWeightKg;
+    }
+
+    @Override
+    public String getCategory() {
+        return "Perishable Food";
+    }
+
+    @Override
+    public double getEstimatedWasteSavedKg() {
+        return getQuantity() * unitWeightKg;
+    }
+
+    @Override
+    public boolean isEligibleForDispatch() {
+        if (!"AVAILABLE".equals(getStatus()) || getQuantity() <= 0) {
+            return false;
+        }
+        long minutesRemaining = Duration.between(LocalDateTime.now(), expiryTime).toMinutes();
+        return minutesRemaining >= 30;
+    }
+
+    @Override
+    public double calculateUrgencyScore() {
+        if (!isEligibleForDispatch()) {
+            return 0.0;
+        }
+        long minutesRemaining = Math.max(1, Duration.between(LocalDateTime.now(), expiryTime).toMinutes());
+        double hoursRemaining = minutesRemaining / 60.0;
+        double timeUrgency = Math.max(1.0, 120.0 / (hoursRemaining + 1.0));
+        double tempPenalty = (storageTempCelsius > 5.0 || storageTempCelsius < 0.0) ? 15.0 : 0.0;
+        return Math.min(100.0, timeUrgency + tempPenalty);
+    }
+
+    public LocalDateTime getExpiryTime() {
+        return expiryTime;
+    }
+
+    public void setExpiryTime(LocalDateTime expiryTime) {
+        if (expiryTime != null) {
+            this.expiryTime = expiryTime;
+        }
+    }
+
+    public double getStorageTempCelsius() {
+        return storageTempCelsius;
+    }
+
+    public void setStorageTempCelsius(double storageTempCelsius) {
+        this.storageTempCelsius = storageTempCelsius;
+    }
+
+    public double getUnitWeightKg() {
+        return unitWeightKg;
+    }
+
+    public void setUnitWeightKg(double unitWeightKg) {
+        if (unitWeightKg > 0) {
+            this.unitWeightKg = unitWeightKg;
+        }
+    }
+}
